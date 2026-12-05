@@ -1,0 +1,12 @@
+name = "elyeskallel"
+pages_build_output_dir = "public"
+compatibility_date = "2026-11-01"
+
+[[kv_namespaces]]
+binding = "FILES"
+id = "a99d2f9cb5454a838e6f7996d6954589"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "elyeskallel-db"
+database_id = "1d498f29-c281-42ea-b448-d319c2ac3b2a"

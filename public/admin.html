@@ -1,0 +1,305 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin - Elyes Kallel</title>
+<link rel="icon" href="favicon.png">
+<style>
+*{box-sizing:border-box;font-weight:400}
+body{margin:0 auto;max-width:640px;padding:20px;background:#0c0c0c;color:#eee;font:16px Garamond,'Times New Roman',serif}
+input,textarea,button{font:inherit;color:inherit;background:#181818;border:1px solid #444;padding:10px}
+input,textarea{width:100%;margin-bottom:8px}
+button{cursor:pointer}
+nav{display:flex;flex-wrap:wrap;margin-bottom:20px}
+nav button{flex:1 0 33%}
+nav button.on{background:#eee;color:#000}
+li{list-style:none;border-top:1px solid #333;padding:12px 0;white-space:pre-wrap;overflow-wrap:break-word}
+li button{display:block;margin-top:8px;padding:4px 10px}
+ul{padding:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<form id="login">
+<input id="pw" type="password" placeholder="Password" required>
+<button>Log in</button>
+</form>
+<div id="app" hidden>
+<nav></nav>
+<h2 id="title"></h2>
+<div id="tenets">
+<form id="add">
+<textarea id="text" rows="4" maxlength="2000" placeholder="Write a tenet" required></textarea>
+<button>Add tenet</button>
+</form>
+<ul id="list"></ul>
+</div>
+<div id="business" hidden>
+<form id="descForm">
+<textarea id="desc" rows="6" maxlength="3000" placeholder="Business description"></textarea>
+<button>Save description</button>
+</form>
+<h3>Logos</h3>
+<form id="logoForm">
+<input id="logoFile" type="file" accept="image/png,image/webp,image/svg+xml" required>
+<input id="logoLink" placeholder="Link, for example https://example.com" required>
+<button>Add logo</button>
+</form>
+<ul id="logos"></ul>
+</div>
+<div id="fighting" hidden>
+<h3>Photos</h3>
+<form id="photoForm">
+<input id="photoFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple required>
+<button>Add photos</button>
+</form>
+<ul id="photos"></ul>
+<form id="fightForm">
+<textarea id="fightText" rows="6" maxlength="3000" placeholder="Fighting description"></textarea>
+<input id="fightLink" placeholder="Link for the 'more of this' button">
+<button>Save description and link</button>
+</form>
+</div>
+<div id="album" hidden>
+<form id="albumForm">
+<input id="albumFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple required>
+<button>Add photos</button>
+</form>
+<ul id="albumList" style="display:flex;flex-wrap:wrap"></ul>
+</div>
+<div id="socials" hidden>
+<form id="socialForm">
+<input id="socialFile" type="file" accept="image/png,image/webp,image/svg+xml,image/jpeg" required>
+<input id="socialLink" placeholder="Link, for example https://instagram.com/yourname" required>
+<button>Add button</button>
+</form>
+<ul id="socialList"></ul>
+</div>
+<p id="empty">Nothing here yet.</p>
+</div>
+<p id="msg"></p>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var password = '';
+function api(method, url, body) {
+  return fetch(url, { method: method, headers: { 'x-password': password }, body: body && JSON.stringify(body) })
+    .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error); return d; }); });
+}
+function fail(e) { $('msg').textContent = e.message; }
+function show(list) {
+  $('msg').textContent = '';
+  $('list').textContent = '';
+  list.forEach(function (t) {
+    var li = document.createElement('li'), b = document.createElement('button');
+    li.textContent = t.text;
+    b.textContent = 'Delete';
+    b.onclick = function () { if (confirm('Delete this tenet?')) api('DELETE', '/api/tenets/' + t.id).then(show).catch(fail); };
+    li.appendChild(b);
+    $('list').appendChild(li);
+  });
+}
+function open_(name, button) {
+  Array.prototype.forEach.call(document.querySelectorAll('nav button'), function (b) { b.className = b === button ? 'on' : ''; });
+  $('title').textContent = name;
+  $('tenets').hidden = name !== 'TENETS';
+  $('empty').hidden = name === 'TENETS' || name === 'BUSINESS'; $('business').hidden = name !== 'BUSINESS'; $('fighting').hidden = name !== 'FIGHTING'; if (name === 'FIGHTING') $('empty').hidden = true; $('album').hidden = name !== 'ALBUM'; if (name === 'ALBUM') $('empty').hidden = true; $('socials').hidden = name !== 'SOCIALS'; if (name === 'SOCIALS') $('empty').hidden = true;
+}
+['TENETS', 'BUSINESS', 'FIGHTING', 'ALBUM', 'PROVIDING', 'SOCIALS'].forEach(function (name) {
+  var b = document.createElement('button');
+  b.textContent = name;
+  b.onclick = function () { open_(name, b); };
+  document.querySelector('nav').appendChild(b);
+});
+$('login').onsubmit = function (e) {
+  e.preventDefault();
+  password = $('pw').value;
+  api('POST', '/api/login').then(function () {
+    $('login').hidden = true;
+    $('app').hidden = false;
+    document.querySelector('nav button').click();
+    return api('GET', '/api/tenets').then(show);
+  }).catch(fail);
+};
+$('add').onsubmit = function (e) {
+  e.preventDefault();
+  api('POST', '/api/tenets', { text: $('text').value }).then(function (list) { $('text').value = ''; show(list); }).catch(fail);
+};
+</script>
+<script>
+(function () {
+  function logos(d) {
+    $('logos').textContent = '';
+    d.logos.forEach(function (l) {
+      var li = document.createElement('li'), img = new Image(), p = document.createElement('div'), b = document.createElement('button');
+      img.src = '/logos/' + l.file;
+      img.style.cssText = 'max-width:160px;max-height:80px';
+      p.textContent = l.link;
+      b.textContent = 'Delete';
+      b.onclick = function () { if (confirm('Delete this logo?')) api('DELETE', '/api/business/logos/' + l.id).then(logos).catch(fail); };
+      li.appendChild(img); li.appendChild(p); li.appendChild(b);
+      $('logos').appendChild(li);
+    });
+  }
+  function done(text) { return function (d) { logos(d); $('msg').textContent = text; }; }
+  document.querySelectorAll('nav button')[1].addEventListener('click', function () {
+    $('msg').textContent = '';
+    api('GET', '/api/business').then(function (d) { $('desc').value = d.description; logos(d); }).catch(fail);
+  });
+  $('descForm').onsubmit = function (e) {
+    e.preventDefault();
+    api('PUT', '/api/business/description', { text: $('desc').value }).then(done('Description saved')).catch(fail);
+  };
+  $('logoForm').onsubmit = function (e) {
+    e.preventDefault();
+    var url = URL.createObjectURL($('logoFile').files[0]), img = new Image();
+    img.onerror = function () { $('msg').textContent = 'Could not read this image'; };
+    img.onload = function () {
+      var w = img.width || 600, h = img.height || 600, k = Math.min(1, 600 / Math.max(w, h)), c = document.createElement('canvas');
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      api('POST', '/api/business/logos', { image: c.toDataURL('image/png'), link: $('logoLink').value })
+        .then(function (d) { $('logoForm').reset(); done('Logo added')(d); }).catch(fail);
+    };
+    img.src = url;
+  };
+})();
+</script>
+<script>
+(function () {
+  function photos(d) {
+    $('photos').textContent = '';
+    d.photos.forEach(function (p) {
+      var li = document.createElement('li'), img = new Image(), b = document.createElement('button');
+      img.src = '/photos/' + p.file;
+      img.style.cssText = 'max-width:200px;max-height:140px';
+      b.textContent = 'Delete';
+      b.onclick = function () { if (confirm('Delete this photo?')) api('DELETE', '/api/fighting/photos/' + p.id).then(photos).catch(fail); };
+      li.appendChild(img); li.appendChild(b);
+      $('photos').appendChild(li);
+    });
+  }
+  function shrink(file) {
+    return new Promise(function (ok, no) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onerror = function () { no(new Error('Could not read ' + file.name)); };
+      img.onload = function () {
+        var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'), g = c.getContext('2d');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        ok(c.toDataURL('image/jpeg', 0.9));
+      };
+      img.src = url;
+    });
+  }
+  document.querySelectorAll('nav button')[2].addEventListener('click', function () {
+    $('msg').textContent = '';
+    api('GET', '/api/fighting').then(function (d) { $('fightText').value = d.description; $('fightLink').value = d.link; photos(d); }).catch(fail);
+  });
+  $('photoForm').onsubmit = function (e) {
+    e.preventDefault();
+    $('msg').textContent = 'Uploading...';
+    Array.prototype.slice.call($('photoFiles').files).reduce(function (chain, file) {
+      return chain.then(function () { return shrink(file); })
+        .then(function (data) { return api('POST', '/api/fighting/photos', { image: data }); })
+        .then(photos);
+    }, Promise.resolve()).then(function () { $('photoForm').reset(); $('msg').textContent = 'Photos added'; }).catch(fail);
+  };
+  $('fightForm').onsubmit = function (e) {
+    e.preventDefault();
+    api('PUT', '/api/fighting', { text: $('fightText').value, link: $('fightLink').value })
+      .then(function (d) { $('fightLink').value = d.link; $('msg').textContent = 'Saved'; }).catch(fail);
+  };
+})();
+</script>
+<script>
+(function () {
+  function list(d) {
+    $('albumList').textContent = '';
+    d.forEach(function (p) {
+      var li = document.createElement('li'), img = new Image(), b = document.createElement('button');
+      li.style.cssText = 'border:0;padding:6px';
+      img.src = '/album/' + p.thumb;
+      img.style.cssText = 'width:130px;height:130px;object-fit:cover;display:block';
+      b.textContent = 'Delete';
+      b.onclick = function () { if (confirm('Delete this photo?')) api('DELETE', '/api/album/' + p.id).then(list).catch(fail); };
+      li.appendChild(img); li.appendChild(b);
+      $('albumList').appendChild(li);
+    });
+  }
+  function read(file) {
+    return new Promise(function (ok, no) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); ok(img); };
+      img.onerror = function () { no(new Error('Could not read ' + file.name)); };
+      img.src = url;
+    });
+  }
+  function shrink(img, max, quality) {
+    var k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', quality);
+  }
+  document.querySelectorAll('nav button')[3].addEventListener('click', function () {
+    $('msg').textContent = '';
+    api('GET', '/api/album').then(list).catch(fail);
+  });
+  $('albumForm').onsubmit = function (e) {
+    e.preventDefault();
+    $('msg').textContent = 'Uploading...';
+    Array.prototype.slice.call($('albumFiles').files).reduce(function (chain, file) {
+      return chain.then(function () { return read(file); })
+        .then(function (img) { return api('POST', '/api/album', { image: shrink(img, 2000, 0.9), thumb: shrink(img, 600, 0.85) }); })
+        .then(list);
+    }, Promise.resolve()).then(function () { $('albumForm').reset(); $('msg').textContent = 'Photos added'; }).catch(fail);
+  };
+})();
+</script>
+<script>
+(function () {
+  function list(d) {
+    $('socialList').textContent = '';
+    d.forEach(function (s) {
+      var li = document.createElement('li'), img = new Image(), p = document.createElement('div'), b = document.createElement('button');
+      img.src = '/logos/' + s.file;
+      img.style.cssText = 'max-width:80px;max-height:60px';
+      p.textContent = s.link;
+      b.textContent = 'Delete';
+      b.onclick = function () { if (confirm('Delete this button?')) api('DELETE', '/api/socials/' + s.id).then(list).catch(fail); };
+      li.appendChild(img); li.appendChild(p); li.appendChild(b);
+      $('socialList').appendChild(li);
+    });
+  }
+  document.querySelectorAll('nav button')[5].addEventListener('click', function () {
+    $('msg').textContent = '';
+    api('GET', '/api/socials').then(list).catch(fail);
+  });
+  $('socialForm').onsubmit = function (e) {
+    e.preventDefault();
+    var url = URL.createObjectURL($('socialFile').files[0]), img = new Image();
+    img.onerror = function () { $('msg').textContent = 'Could not read this image'; };
+    img.onload = function () {
+      var w = img.width || 600, h = img.height || 600, k = Math.min(1, 600 / Math.max(w, h)), c = document.createElement('canvas');
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      api('POST', '/api/socials', { image: c.toDataURL('image/png'), link: $('socialLink').value })
+        .then(function (d) { $('socialForm').reset(); list(d); $('msg').textContent = 'Button added'; }).catch(fail);
+    };
+    img.src = url;
+  };
+})();
+</script>
+</body>
+</html>
+
+
+
+
